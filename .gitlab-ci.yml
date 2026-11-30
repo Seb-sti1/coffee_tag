@@ -3,7 +3,7 @@ image: python:3.11-alpine
 stages:
 #  - test
   - build
-  - release
+#  - release
 
 #test:
 #  stage: test
@@ -43,33 +43,33 @@ build:
 #  - the permission api and write_repository,
 #  - the role Developer,
 # then create the variable RELEASE_TOKEN on ${CI_PROJECT_URL}/-/settings/ci_cd#js-cicd-variables-settings.
-release:
-  stage: release
-  image:
-    name: gitlab/glab:latest
-    entrypoint: [ "" ]
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  dependencies:
-    - build
-  script:
-    - export VERSION=$(grep -m 1 version pyproject.toml | tr -s ' ' | tr -d '"' | tr -d "'" | cut -d' ' -f3)
-    - glab auth login --hostname ${CI_SERVER_HOST} --token $RELEASE_TOKEN
-    - glab release create "$VERSION" --name "Release $VERSION" --notes "Automated release" --ref $CI_COMMIT_SHA --repo ${CI_PROJECT_URL} ./dist/*.whl
+#release:
+#  stage: release
+#  image:
+#    name: gitlab/glab:latest
+#    entrypoint: [ "" ]
+#  rules:
+#    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#  dependencies:
+#    - build
+#  script:
+#    - export VERSION=$(grep -m 1 version pyproject.toml | tr -s ' ' | tr -d '"' | tr -d "'" | cut -d' ' -f3)
+#    - glab auth login --hostname ${CI_SERVER_HOST} --token $RELEASE_TOKEN
+#    - glab release create "$VERSION" --name "Release $VERSION" --notes "Automated release" --ref $CI_COMMIT_SHA --repo ${CI_PROJECT_URL} ./dist/*.whl
 
 
-publish gitlab:
-  stage: release
-  before_script:
-    - python -m venv .venv
-    - source .venv/bin/activate
-    - pip install twine
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-  dependencies:
-    - build
-  script:
-    - TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi dist/*
+#publish gitlab:
+#  stage: release
+#  before_script:
+#    - python -m venv .venv
+#    - source .venv/bin/activate
+#    - pip install twine
+#  rules:
+#    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+#  dependencies:
+#    - build
+#  script:
+#    - TWINE_PASSWORD=${CI_JOB_TOKEN} TWINE_USERNAME=gitlab-ci-token python -m twine upload --repository-url ${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/pypi dist/*
 
 # For this to work get a pypi token from https://pypi.org/manage/account/token/ with permissions for the project
 # then create the variable PYPI_TOKEN on ${CI_PROJECT_URL}/-/settings/ci_cd#js-cicd-variables-settings.

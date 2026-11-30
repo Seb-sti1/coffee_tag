@@ -1,7 +1,7 @@
 {
   "price": 0.25,
   "price_description": "Price of each coffee.",
-  "database": "/home/coffee/coffee.db",
+  "database": "/home/coffee/coffee/coffee.db",
   "database_description": "Path to the db.",
   "tty": "/dev/ttyAMA0",
   "tty_description": "Path to the tty of the machine's uart.",
