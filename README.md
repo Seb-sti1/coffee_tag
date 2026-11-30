@@ -1,143 +1,145 @@
-# Coffee-Tag Machine
+# coffee_tag
 
-This readme mainly describes how to install and use this python package
-[on the raspberry](#production-setup) and [how to develop it](#development-setup).
+[![Publish](https://github.com/Seb-sti1/coffee_tag/actions/workflows/publish.yml/badge.svg)](https://github.com/Seb-sti1/coffee_tag/actions/workflows/publish.yml)
+[![PyPI](https://img.shields.io/pypi/v/coffee_tag)](https://pypi.org/project/coffee_tag/)
+[![Python](https://img.shields.io/pypi/pyversions/coffee_tag)](https://pypi.org/project/coffee_tag/)
+[![License](https://img.shields.io/pypi/l/coffee_tag)](LICENSE)
 
-> [!important]
-> It is possible to use other technics to install/dev/use this package (e.g. conda)
-> but the officially supported ones are `pipx` in production and virtual environment in development.
+A coffee machine kiosk running on a Raspberry Pi 4: badge in, brew a coffee on a Jura E6
+(through [juracoffeemachine](https://github.com/Seb-sti1/juracoffeemachine)), and pay from a prepaid balance.
 
-[[_TOC_]]
+## Features
+
+- Login with an RFID/NFC badge or by name, and self-registration.
+- Brewing with presets, and a debt ceiling per account.
+- Admin screens on the kiosk, with three roles: user, maintainer and owner.
+- Email notifications (registration, low balance, date of departure).
+- The Jura counters are logged periodically (every weekday during the day, plus once at night).
+
+### Admin web app
+
+Open `http://<pi-address>:8080/login`. It lets you:
+
+- view a dashboard (balances, stock, errors),
+- manage users,
+- record payments and transfers,
+- browse purchases and stock,
+- send and resend emails,
+- export the database as SQL or CSV.
+
+## Hardware
+
+> TODO: parts list (cables, level shifter/relay if any)
+
+> TODO: schematic
+
+> TODO: Jura connector pinout and voltage levels
+
+> TODO: what GPIO23 switches on the Jura side
+
+> TODO: screen model and how it is connected
+
+> TODO: PN532 jumper settings (I2C mode, address 0x24)
+
+Only the used pins are labelled:
+
+| Usage              | Pin | Left Signal     | Right Signal      | Pin | Usage              |
+|--------------------|-----|-----------------|-------------------|-----|--------------------|
+|                    | 1   | 3V3 Power       | 5V Power          | 2   | PN532 (red)        |
+| PN532 SDA (yellow) | 3   | GPIO2 (SDA1)    | 5V Power          | 4   | Screen (red)       |
+| PN532 SCL (green)  | 5   | GPIO3 (SCL1)    | GND               | 6   | Screen (brown)     |
+|                    | 7   | GPIO4           | GPIO14 (TXD0)     | 8   | Jura RX (blue)     |
+| Jura (black)       | 9   | GND             | GPIO15 (RXD0)     | 10  | Jura TX (brown)    |
+|                    | 11  | GPIO17          | GPIO18 (PWM0)     | 12  |                    |
+|                    | 13  | GPIO27          | GND               | 14  | PN532 (brown)      |
+|                    | 15  | GPIO22          | GPIO23            | 16  | Jura power (white) |
+|                    | 17  | 3V3 Power       | GPIO24            | 18  |                    |
+|                    | 19  | GPIO10 (MOSI)   | GND               | 20  |                    |
+|                    | 21  | GPIO9 (MISO)    | GPIO25            | 22  |                    |
+|                    | 23  | GPIO11 (SCLK)   | GPIO8 (CE0)       | 24  |                    |
+|                    | 25  | GND             | GPIO7 (CE1)       | 26  |                    |
+|                    | 27  | GPIO0 (ID_SD)   | GPIO1 (ID_SC)     | 28  |                    |
+|                    | 29  | GPIO5           | GND               | 30  |                    |
+|                    | 31  | GPIO6           | GPIO12 (PWM0)     | 32  |                    |
+|                    | 33  | GPIO13 (PWM1)   | GND               | 34  |                    |
+|                    | 35  | GPIO19 (PCM_FS) | GPIO16            | 36  |                    |
+|                    | 37  | GPIO26          | GPIO20 (PCM_DIN)  | 38  |                    |
+|                    | 39  | GND             | GPIO21 (PCM_DOUT) | 40  |                    |
+
+The Jura's TX/RX must be connected to the Pi's RX/TX (crossed).
+The NFC reader is a 13.56 MHz [Waveshare PN532 NFC HAT](https://www.waveshare.com/wiki/PN532_NFC_HAT#Features).
+
+## Install
+
+The Pi must run Raspberry Pi OS 64-bit (desktop, Trixie) with a user named `coffee`.
+
+1. In `/boot/firmware/config.txt`, set the following lines and reboot:
+
+   ```
+   dtparam=i2c_arm=off
+   dtoverlay=i2c1,pins_2_3
+   init_uart_clock=16000000
+   dtoverlay=miniuart-bt
+   dtoverlay=uart0
+   gpio=23=ip
+   enable_uart=1
+   ```
+
+2. Install the dependencies and [pipx](https://github.com/pypa/pipx):
+
+   ```shell
+   sudo apt install -y python3-tk python3-pillow libjpeg-dev sqlite3
+   ```
+
+3. Install the app with `pipx install coffee_tag`.
+4. Copy [config.template.json](https://github.com/Seb-sti1/coffee_tag/blob/main/config.template.json) to
+   `/home/coffee/coffee/config.json` and edit it (every key is documented in the file).
+5. Start the app (see [Usage](#usage)), register yourself on the kiosk, then make yourself an owner:
+
+   ```shell
+   sqlite3 /home/coffee/coffee/coffee.db "UPDATE users SET permissions='owner' WHERE mail='you@example.com';"
+   ```
+
+To upgrade: close the app, copy the database, run `pipx upgrade coffee_tag` and restart the app.
 
 ## Usage
 
-In production, the app can be launched with the `coffee_tag` cli. When in dev, you need to do `python -m coffee_tag`.
-
-The nominal command is `coffee_tag COFFEE_PRICE PATH_TO_DB`.
-Additional arguments and flags are described with the `-h` argument.
-
-> [!note]
-> In production, it is recommended to use an absolute path for the database to avoid any error.
-
-## Production Setup
-
-### Initial configuration of the Raspberry PI (do once)
-
-#### Wiring
-
-| Usage              | Pin | Left Signal     | Right Signal      | Pin | Usage           |
-|--------------------|-----|-----------------|-------------------|-----|-----------------|
-|                    | 1   | 3V3 Power       | 5V Power          | 2   | PN532 (red)     |
-| PN532 SDA (yellow) | 3   | GPIO2 (SDA1)    | 5V Power          | 4   | SCREEN (red)    |
-| PN532 SCL (green)  | 5   | GPIO3 (SCL1)    | GND               | 6   | SCREEN (brown)  |
-|                    | 7   | GPIO4           | GPIO14 (TXD0)     | 8   | JURA RX (blue)  |
-| JURA (black)       | 9   | GND             | GPIO15 (RXD0)     | 10  | JURA TX (brown) |
-|                    | 11  | GPIO17          | GPIO18 (PWM0)     | 12  |                 |
-|                    | 13  | GPIO27          | GND               | 14  | PN532 (brown)   |
-|                    | 15  | GPIO22          | GPIO23            | 16  | JURA  (white)   |
-|                    | 17  | 3V3 Power       | GPIO24            | 18  |                 |
-|                    | 19  | GPIO10 (MOSI)   | GND               | 20  |                 |
-|                    | 21  | GPIO9 (MISO)    | GPIO25            | 22  |                 |
-|                    | 23  | GPIO11 (SCLK)   | GPIO8 (CE0)       | 24  |                 |
-|                    | 25  | GND             | GPIO7 (CE1)       | 26  |                 |
-|                    | 27  | GPIO0 (ID_SD)   | GPIO1 (ID_SC)     | 28  |                 |
-|                    | 29  | GPIO5           | GND               | 30  |                 |
-|                    | 31  | GPIO6           | GPIO12 (PWM0)     | 32  |                 |
-|                    | 33  | GPIO13 (PWM1)   | GND               | 34  |                 |
-|                    | 35  | GPIO19 (PCM_FS) | GPIO16            | 36  |                 |
-|                    | 37  | GPIO26          | GPIO20 (PCM_DIN)  | 38  |                 |
-|                    | 39  | GND             | GPIO21 (PCM_DOUT) | 40  |                 |
-
-#### Software
-
-When creating the image, select Raspberry PI 2 and choose the 32-bit desktop image.
-Also edit `/boot/firmware/config.txt` and change the following lines:
-
-```
-dtparam=i2c_arm=off
-dtparam=spi=off
-```
-
-Finally, to ensure the Raspberry PI 2 stays up to date (literally), add a cron task (with `sudo crontab -e`):
-
-```cron
-0 1 * * * date -s "$(wget --method=HEAD -qSO- --max-redirect=0 google.com 2>&1 | sed -n 's/^ *Date: *//p')"
-```
-
-> [!note]
-> This is currently required as the IT blocks NTP requests.
-
-To be able to download the app, add the relevant pypi index in `pip.conf`:
-
-```ini
-[global]
-extra-index-url =
-    https://www.piwheels.org/simple
-    https://__token__:[token]@gitlab.ensta.fr/api/v4/groups/3178/-/packages/pypi/simple
-```
-
-> [!note]
-> The token needs to be created [here](https://gitlab.ensta.fr/groups/u2is-coffee-team/-/settings/access_tokens)
-> with read_api scope and developer role.
-
-Install the dependencies with
+Start the app with the command below. After this first run, it starts automatically at boot.
 
 ```shell
-apt install -y python3-tk python3-pillow libjpeg-dev
+coffee_tag /home/coffee/coffee/config.json
 ```
 
-Then install [pipx](https://github.com/pypa/pipx) with the official tutorial.
-Finally, install this app with `pipx install coffee-tag`.
+## Where to look when something breaks
 
-That's it, the setup is ready to be used. See [Usage](#usage) to use it!
+- Screen and buttons: [gui.py](https://github.com/Seb-sti1/coffee_tag/blob/main/coffee_tag/gui.py)
+- Badge not read: [rfid.py](https://github.com/Seb-sti1/coffee_tag/blob/main/coffee_tag/rfid.py) and
+  [pn532/](https://github.com/Seb-sti1/coffee_tag/tree/main/coffee_tag/pn532)
+- Coffee flow and notifications
+  logic: [coffee.py](https://github.com/Seb-sti1/coffee_tag/blob/main/coffee_tag/coffee.py)
+  (then [juracoffeemachine](https://github.com/Seb-sti1/juracoffeemachine) for the brewing itself)
+- Accounts, balances and stock: [database.py](https://github.com/Seb-sti1/coffee_tag/blob/main/coffee_tag/database.py)
+- Admin web app: [website/](https://github.com/Seb-sti1/coffee_tag/tree/main/coffee_tag/website)
+- Emails: [mail/](https://github.com/Seb-sti1/coffee_tag/tree/main/coffee_tag/mail)
 
-### Upgrade the app (for every new version)
+## Development
 
-First, close the app and make a copy of the database. Then `pipx upgrade coffee-tag` and
-finally restart the app.
-
-## Development Setup
-
-To create a virtual environment, perform the following commands:
-
-```bash
-apt install python3-tk python3-pillow libjpeg-dev # install the linux dependencies
-python3 -m venv .venv # create a virtual env 
-source .venv/bin/activate # activate the virtual env (to do everytime)
-pip install -r requirements.txt # install dependencies
+```shell
+sudo apt install python3-tk python3-pillow libjpeg-dev
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp config.template.json config.json  # then edit it
+python -m coffee_tag config.json --dev --read-only --verbose
 ```
 
-While developing, be sure to use the argument `--dev` to prevent the app from trying to connect to the rfid reader.
+`--dev` disables the RFID reader and the Jura (badges are typed in the console), `--read-only` protects the database.
+`python -m coffee_tag -h` lists the other flags, and `python -m test.mock_app` runs the app with a fake Jura.
 
-At the time of writing (16/12/25), the recommended command to use is
-`coffee_tag 0.25 coffee.db --no-authentication --dev --verbose --read-only`.
+Tests run on GitLab. Every commit on the default branch is published to PyPI by GitHub Actions, so remember to bump
+the version in `pyproject.toml`.
 
-### Docs
+## Contributing & license
 
-- Test RFID reader
-    - 13.56
-      MHz [NTC reader](https://www.amazon.fr/Waveshare-PN532-NFC-Communication-Interfaces/dp/B07WHGFN6Z/ref=sr_1_2_sspa?__mk_fr_FR=%C3%85M%C3%85%C5%BD%C3%95%C3%91&crid=3DV8WZ0BFNH96&keywords=Waveshare%2BPN532%2BNFC&qid=1674221120&sprefix=waveshare%2Bpn532%2Bnfc%2Caps%2C71&sr=8-2-spons&sp_csd=d2lkZ2V0TmFtZT1zcF9hdGY&th=1)
-    - Doc [here](https://www.raspberrypi.com/news/read-rfid-and-nfc-tokens-with-raspberry-pi-hackspace-37/)
-      or [here](https://www.waveshare.com/wiki/PN532_NFC_HAT#Features)
-    - 125 kHz [reader](https://www.gotronic.fr/art-lecteur-rfid-grove-125-khz-113020002-19038.html)
-
-### Gitlab CI
-
-The python package is automatically built when a branch is merged on main, a release
-is created [here](https://gitlab.ensta.fr/u2is-coffee-team/coffee_tag/-/releases), and it is published
-to the GitLab pypi index to be available for download.
-
-The pipeline first builds the package with the build module, then with GitLab API and the twine module
-publishes the release and the package.
-Please refer to [.gitlab-ci.yml](.gitlab-ci.yml) for the exact details of the pipeline.
-
-> [!note]
-> The DSI (IT service) doesn't provide any runners on the GitLab. The
-> [U2IS Runner](https://u2is.ovh/en/tech/tools/gitlab-runner) was added to the group.
-
-> [!tip]
-> To allow releases creation, create a
-> token [here](https://gitlab.ensta.fr/u2is-coffee-team/coffee_tag/-/settings/access_tokens) with the permission
-> `api`, `write_repository` with the role `Developer`, then create the variable
->
-`RELEASE_TOKEN` [here](https://gitlab.ensta.fr/u2is-coffee-team/coffee_tag/-/settings/ci_cd#js-cicd-variables-settings).
+Issues and pull requests are welcome on [GitHub](https://github.com/Seb-sti1/coffee_tag).
+See [LICENSE](LICENSE).
