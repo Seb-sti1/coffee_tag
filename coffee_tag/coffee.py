@@ -37,6 +37,7 @@ class CoffeeManager:
 
         self.loop.create_task(self.listen_to_card_reader())
         self.loop.create_task(self.monitor_statistics())
+        self.loop.create_task(self.daily_clock())
         self.loop.create_task(self.tk_loop())
 
     def __main_gui_callback__(self):
