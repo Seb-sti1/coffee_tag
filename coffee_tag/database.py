@@ -71,7 +71,7 @@ class User(AuthUser):
                            passcode          TEXT,
                            permissions       TEXT    default 'user'   not null,
                            status            TEXT    default 'active' not null,
-                           date_of_departure TEXT,
+                           date_of_departure DATE,
                            mail              TEXT                     not null,
                            id_badge          TEXT,
                            beans_q           integer default 4        not null,
@@ -253,7 +253,7 @@ class Purchase:
                        (
                            id        INTEGER primary key,
                            user_id   INTEGER references users,
-                           date      TEXT,
+                           date      DATE,
                            nb_coffee INTEGER,
                            price     REAL
                        );
@@ -299,7 +299,7 @@ class Transfer:
                                constraint transfer_pk primary key autoincrement,
                            from_id INTEGER references users,
                            to_id   INTEGER references users,
-                           date    TEXT,
+                           date    DATE,
                            credit  REAL
                        );
                        """)
@@ -332,7 +332,7 @@ class EmailLog:
                        (
                            id            INTEGER primary key,
                            user_id       INTEGER,
-                           date          TEXT,
+                           date          DATE,
                            subject       TEXT,
                            template_name TEXT,
                            template_args TEXT,
@@ -367,7 +367,7 @@ class Database:
                            id              integer not null
                                constraint jura_count_pk
                                    primary key autoincrement,
-                           date            date    not null,
+                           date            DATE    not null,
                            tot_espresso    integer,
                            tot_2_espresso  integer,
                            tot_ristretto   integer,
@@ -383,8 +383,8 @@ class Database:
                        CREATE TABLE IF NOT EXISTS jura_intervals
                        (
                            id          INTEGER PRIMARY KEY REFERENCES jura_count (id),
-                           start_date  TEXT    NOT NULL,
-                           end_date    TEXT    NOT NULL,
+                           start_date  DATE    NOT NULL,
+                           end_date    DATE    NOT NULL,
                            delta_total INTEGER NOT NULL DEFAULT 0
                        );
                        """)
@@ -411,18 +411,18 @@ class Database:
                        """)
             # Create stock table
             db.execute("""
-                        CREATE TABLE IF NOT EXISTS stock
-                        (
-                            id                INTEGER primary key,
-                            date              date    not null,
-                            transfer_id       INTEGER,
-                            quantity          REAL,
-                            total_price       REAL,
-                            stock_quantity    REAL    not null, -- the quantity in stock is stock_quantity +- stock_uncertainty. this differs from what is shown to the user on the webapp.
-                            stock_uncertainty REAL    not null,
-                            FOREIGN KEY (transfer_id) REFERENCES transfer (id) ON DELETE CASCADE
-                        );
-                        """)
+                       CREATE TABLE IF NOT EXISTS stock
+                       (
+                           id                INTEGER primary key,
+                           date              DATE not null,
+                           transfer_id       INTEGER,
+                           quantity          REAL,
+                           total_price       REAL,
+                           stock_quantity    REAL not null, -- the quantity in stock is stock_quantity +- stock_uncertainty. this differs from what is shown to the user on the webapp.
+                           stock_uncertainty REAL not null,
+                           FOREIGN KEY (transfer_id) REFERENCES transfer (id) ON DELETE CASCADE
+                       );
+                       """)
             # Create system users
             db.execute("INSERT OR IGNORE INTO users (id, name, surname, initial_balance, passcode, permissions,"
                        "status, date_of_departure, mail, creation_date) VALUES (:user_id, 'loss', 'special',"
