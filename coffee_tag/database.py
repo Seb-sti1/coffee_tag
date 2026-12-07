@@ -775,6 +775,7 @@ class Database:
         if any(v is None for v in [quantity, price, stock_quantity]) and \
                 any(v is not None for v in [quantity, price, stock_quantity]):
             return False
+
         def _exec(cursor: sqlite3.Cursor):
             r = cursor.execute("INSERT INTO transfer (from_id, to_id, date, credit) VALUES"
                                "(:from_id, :to_id, :date, :credit)",
@@ -783,12 +784,13 @@ class Database:
                                 "credit": credit})
             if r.lastrowid and all(v is not None for v in [quantity, price, stock_quantity, stock_uncertainty]):
                 cursor.execute("INSERT INTO stock (date, transfer_id, quantity, total_price, stock_quantity,"
-                                   " stock_uncertainty) VALUES (:date, :transfer_id, :quantity, :total_price, :stock_quantity,"
-                                   " :stock_uncertainty)",
-                                   {"date": date.strftime("%Y-%m-%d %H:%M:%S"),
-                                    "transfer_id": r.lastrowid, "quantity": quantity,
-                                    "total_price": price, "stock_quantity": stock_quantity + stock_uncertainty / 2,
-                                    "stock_uncertainty": stock_uncertainty / 2})
+                               " stock_uncertainty) VALUES (:date, :transfer_id, :quantity, :total_price, :stock_quantity,"
+                               " :stock_uncertainty)",
+                               {"date": date.strftime("%Y-%m-%d %H:%M:%S"),
+                                "transfer_id": r.lastrowid, "quantity": quantity,
+                                "total_price": price, "stock_quantity": stock_quantity + stock_uncertainty / 2,
+                                "stock_uncertainty": stock_uncertainty / 2})
+
         return self.exec_safely_at_once(_exec)[0]
 
     def get_transfers(self, from_date: dt, to_date: dt) -> List:
@@ -830,18 +832,18 @@ class Database:
                                "WHERE id = :id",
                                {"id": transfer_id})
 
-    def register_new_stock(self, date:dt, stock_quantity: float, stock_uncertainty: float) -> bool:
+    def register_new_stock(self, date: dt, stock_quantity: float, stock_uncertainty: float) -> bool:
         return self.edit_query("INSERT INTO stock ( date, transfer_id, quantity, total_price, stock_quantity,"
                                "stock_uncertainty) VALUES (:date, null, null, null, :stock_quantity, :stock_uncertainty)",
                                {"date": date.strftime("%Y-%m-%d %H:%M:%S"),
                                 "stock_quantity": stock_quantity, "stock_uncertainty": stock_uncertainty})
 
-
     def get_stocks(self, from_date: dt, to_date: dt) -> List:
         results = self.connector.execute("""
                                          SELECT *
                                          FROM stock
-                                         WHERE date >= :from_date AND date <= :to_date
+                                         WHERE date >= :from_date
+                                           AND date <= :to_date
                                          ORDER BY date DESC
                                          """, {
                                              "from_date": from_date.strftime("%Y-%m-%d %H:%M:%S"),
@@ -867,9 +869,10 @@ class Database:
 
     def get_users_leaving(self, from_days: int = 0, to_days: int = 30) -> List[User]:
         """Users whose departure date is between today + from_days and today + to_days (both included)."""
-        return self.select_users("DATE(date_of_departure) BETWEEN DATE('now', :start, 'localtime') AND DATE('now', :end, 'localtime')",
-                                 {"start": f"{from_days:+d} days", "end": f"{to_days:+d} days"},
-                                 order_by="date_of_departure")
+        return self.select_users(
+            "DATE(date_of_departure) BETWEEN DATE('now', :start, 'localtime') AND DATE('now', :end, 'localtime')",
+            {"start": f"{from_days:+d} days", "end": f"{to_days:+d} days"},
+            order_by="date_of_departure")
 
     def get_recent_users(self, within_days: Optional[int] = None, clients_only: bool = False) -> List[User]:
         """Users, newest first. Optionally only the ones created in the last `within_days` days."""
