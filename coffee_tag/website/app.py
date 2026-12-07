@@ -233,6 +233,7 @@ class Website:
                                      error_counts=self.db.get_error_counts(from_date, to_date),
                                      purchases=self.db.get_purchases(from_date, to_date),
                                      stocks=self.db.get_stocks(from_date, to_date),
+                                     **self.db.get_stock_estimates(),
                                      dashboard=self.build_dashboard(),
                                      filter_from=from_date.strftime("%Y-%m-%d"),
                                      filter_to=to_date.strftime("%Y-%m-%d"),

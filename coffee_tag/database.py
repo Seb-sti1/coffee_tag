@@ -7,7 +7,7 @@ import logging
 import re
 import secrets
 import sqlite3
-from datetime import datetime as dt, datetime
+from datetime import datetime as dt, datetime, timedelta, date
 from typing import Callable, Optional, Tuple, Any, Literal, List, Dict
 
 import bcrypt
@@ -676,6 +676,61 @@ class Database:
                    for scope, extra in scopes.items()}
         row = self.select_balances(", ".join(columns.values()), clients_only=True)[0]
         return {name: round(value, 2) for name, value in zip(columns, row)}
+
+    def get_stock_estimates(self) -> Dict[str, float| str]:
+        r = self.select_one("""
+                            WITH base AS (SELECT date                                                      AS di,
+                                                 lag(date) OVER w                                          AS stop, -- next stock date
+                                                 first_value(date) OVER w                                  AS dj,
+                                                 first_value(stock_quantity) OVER w                        AS wj,
+                                                 first_value(stock_uncertainty) OVER w                     AS deltaj,
+                                                 stock_quantity - first_value(stock_quantity) OVER w       AS omegaij,
+                                                 stock_uncertainty + first_value(stock_uncertainty) OVER w AS deltaij,
+                                                 sum(quantity) OVER w                                      AS q_after,
+                                                 sum(total_price) OVER w                                   AS p_after
+                                          FROM stock
+                                          -- frame = all strictly later stock rows, so every window shares one pass
+                                          WINDOW w AS (ORDER BY date DESC ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)),
+                                 chunk AS MATERIALIZED (SELECT *,
+                                                  (SELECT total(nb_coffee)
+                                                   FROM purchase
+                                                   WHERE date >= di
+                                                     AND date < stop) AS c
+                                           FROM base
+                                           WHERE stop IS NOT NULL),
+                                 cum AS (SELECT *, sum(c) OVER (ORDER BY di DESC) AS cij FROM chunk)
+                            SELECT dj,
+                                   wj,
+                                   deltaj,
+                                   round(julianday(dj) - julianday(di))                 AS stock_duration,
+                                   round(cij / round(julianday(dj) - julianday(di)), 2) AS vij,
+                                   round(p_after / q_after, 2)                          AS pij,
+                                   round((q_after + omegaij) / cij, 5)                  AS alphaij,
+                                   round(deltaij / cij, 5)                              AS thetaij
+                            FROM cum
+                            WHERE cij > 0
+                            ORDER BY thetaij < :thetastar DESC,
+                                     CASE WHEN thetaij < :thetastar THEN 0 ELSE thetaij END,
+                                     di DESC
+                            LIMIT 1;
+                            """, {"thetastar": 0.001})
+        if r is not None and len(r) == 8:
+            cjk = self.select_one("""
+                                  SELECT total(nb_coffee)
+                                  FROM purchase
+                                  WHERE date >= :dj;
+                                  """, {"dj": r[0]})
+            if cjk is not None and len(cjk) == 1:
+                stockout = (date.today() + timedelta(days=(r[1] // r[6] - cjk[0]) / r[4])).strftime('%Y-%m-%d')
+                return {"wj": r[1], "deltaj": r[2], "stock_duration": r[3], "vij": r[4],
+                        "pij": r[5], "alphaij": r[6], "thetaij": r[7], "cjk": cjk[0], "stockout": stockout}
+            else:
+                return {"wj": r[1], "deltaj": r[2], "stock_duration": r[3], "vij": r[4],
+                        "pij": r[5], "alphaij": r[6], "thetaij": r[7], "cjk": float('nan'), "stockout": "Unknown"}
+        else:
+            return {"wj": float('nan'), "deltaj": float('nan'), "stock_duration": float('nan'), "vij": float('nan'),
+                    "pij": float('nan'), "alphaij": float('nan'), "thetaij": float('nan'), "cjk": float('nan'),
+                    "stockout": "Unknown"}
 
     def get_email_logs(self, from_date: dt, to_date: dt,
                        limit: Optional[int] = None) -> list[Tuple[int, int, str, str, str, str, str, bool, str]]:

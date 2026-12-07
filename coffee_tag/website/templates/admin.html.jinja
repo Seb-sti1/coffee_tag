@@ -86,7 +86,9 @@
         <main class="col-md-9 ms-sm-auto col-lg-10 px-md-4 h-100 overflow-y-auto">
             <div class="tab-content">
                 {# =================== DASHBOARD =================== #}
-                {% macro eur(v) %}{{ '%.2f' | format(v) }} €{% endmacro %}
+                {% macro round2(v) %}{{ '%.2f' | format(v) }}{% endmacro %}
+                {% macro round0(v) %}{{ '%d' | format(v) }}{% endmacro %}
+                {% macro eur(v) %}{{ round2(v) }} €{% endmacro %}
                 <div class="tab-pane fade show active" id="dashboard">
                     <div class="d-flex justify-content-between flex-wrap flex-md-nowrap align-items-center pt-3 pb-2 mb-3 border-bottom">
                         <h1 class="h2">Dashboard</h1>
@@ -142,10 +144,11 @@
                                 <div class="card-body">
                                     <p class="text-muted small mb-1">Coffee weight estimate</p>
                                     <p class="fs-3 fw-medium mb-0">
-                                        <span class="placeholder-value" data-bs-toggle="tooltip"
-                                              title="No data source yet">{{ "TODO" }}</span> g
+                                        {{ round2(alphaij * 1000) }}
+                                        <small class="text-muted fs-6">± {{ round2(thetaij * 1000) }}</small> g
                                     </p>
-                                    <p class="text-muted small mb-0">Per coffee</p>
+                                    <p class="text-muted small mb-0">Per coffee (over the last {{ round0(stock_duration) }}
+                                        days)</p>
                                 </div>
                             </div>
                         </div>
@@ -155,11 +158,12 @@
                                 <div class="card-body">
                                     <p class="text-muted small mb-1">Cost per coffee vs price</p>
                                     <p class="fs-3 fw-medium mb-0">
-                                        <span class="placeholder-value" data-bs-toggle="tooltip"
-                                              title="No data source yet">{{ "TODO" }}</span>
+                                        {{ round2(alphaij * pij) }}
+                                        <small class="text-muted fs-6">± {{ eur(thetaij * pij) }}</small>
                                         / {{ eur(dashboard.price) }}
                                     </p>
-                                    <p class="text-muted small mb-0">Cost / selling price</p>
+                                    <p class="text-muted small mb-0">Cost / selling price (over the
+                                        last {{ round0(stock_duration) }} days)</p>
                                 </div>
                             </div>
                         </div>
@@ -169,9 +173,10 @@
                                 <div class="card-body">
                                     <p class="text-muted small mb-1">Stock</p>
                                     <p class="fs-3 fw-medium mb-0">
-                                        <span class="text-muted">{{ "TODO" }}</span> kg
-                                        (around <span class="text-muted">{{ "TODO" }}</span> coffees)
+                                        {{ round2(wj - cjk * alphaij) }}
+                                        <small class="text-muted fs-6">± {{ round2(deltaj + cjk * thetaij) }}</small> kg
                                     </p>
+                                    <p class="text-muted small mb-0">(around {{ round0(wj // alphaij - cjk) }} coffees)</p>
                                 </div>
                             </div>
                         </div>
@@ -181,12 +186,9 @@
                                 <div class="card-body">
                                     <p class="text-muted small mb-1">Predicted stock-out</p>
                                     <p class="fs-3 fw-medium mb-0">
-                                        <span class="text-muted">{{ "TODO" }}</span>
+                                        {{ stockout }}
                                     </p>
-                                    <p class="text-muted small mb-0">
-                                        In <span class="placeholder-value" data-bs-toggle="tooltip"
-                                                 title="No data source yet">{{ "TODO" }}</span> days
-                                    </p>
+                                    <p class="text-muted small mb-0">In {{ round0((wj // alphaij - cjk) / vij) }} days</p>
                                 </div>
                             </div>
                         </div>
@@ -224,10 +226,7 @@
                                         </tr>
                                         <tr>
                                             <td>Stock</td>
-                                            <td class="text-end">
-                                                <span class="placeholder-value" data-bs-toggle="tooltip"
-                                                      title="No data source yet">{{ "TODO" }}</span> €
-                                            </td>
+                                            <td class="text-end">{{ eur((wj - cjk * alphaij) * pij) }}</td>
                                         </tr>
                                         <tr>
                                             <td>Bank</td>
@@ -245,7 +244,7 @@
                                         <tfoot>
                                         <tr class="table-light fw-bold">
                                             <td>Surplus / deficit</td>
-                                            <td class="text-end {{ 'text-success' if bilan.surplus >= 0 else 'text-danger' }}">{{ eur(bilan.surplus) }}</td>
+                                            <td class="text-end {{ 'text-success' if bilan.surplus >= 0 else 'text-danger' }}">{{ eur(bilan.surplus + (wj - cjk * alphaij) * pij) }}</td>
                                         </tr>
                                         </tfoot>
                                     </table>
