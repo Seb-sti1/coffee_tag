@@ -29,17 +29,25 @@ Open `http://<pi-address>:8080/login`. It lets you:
 
 ## Hardware
 
-> TODO: parts list (cables, level shifter/relay if any)
+Components: an NPN transistor, a relay module, a Jura UART connector, a PN532
+([Waveshare PN532 NFC HAT](https://www.waveshare.com/wiki/PN532_NFC_HAT#Features)) and a screen.
 
-> TODO: schematic
+The PN532 uses I2C mode on GPIO2 (SDA) and GPIO3 (SCL). The screen is powered via 5 V and connected through the DPI video port.
 
-> TODO: Jura connector pinout and voltage levels
+### Jura (UART)
 
-> TODO: what GPIO23 switches on the Jura side
+The Jura's TX/RX must be connected to the Pi's RX/TX (crossed). The Jura is believed to use 5 V levels, so in theory a
+level shifter is required, but in practice I didn't used one (and it works without). See [this picture of the jura connector](https://github.com/Jutta-Proto/hardware-pi#connecting-a-coffee-maker).
 
-> TODO: screen model and how it is connected
+GPIO23 switches the 5 V input of the UART bus. Wiring it is optional because the Jura is already powered. It is used
+because it was found to trigger the power-on of the Jura (used to give clean stats at 11 pm).
 
-> TODO: PN532 jumper settings (I2C mode, address 0x24)
+> Side note: the transistor is probably overkill, but the relay behaved weirdly without it (probably because it is a
+> cheap relay).
+
+### Wiring
+
+![schematics.png](docs/schematics.png)
 
 Only the used pins are labelled:
 
@@ -66,9 +74,6 @@ Only the used pins are labelled:
 |                    | 37  | GPIO26          | GPIO20 (PCM_DIN)  | 38  |                    |
 |                    | 39  | GND             | GPIO21 (PCM_DOUT) | 40  |                    |
 
-The Jura's TX/RX must be connected to the Pi's RX/TX (crossed).
-The NFC reader is a 13.56 MHz [Waveshare PN532 NFC HAT](https://www.waveshare.com/wiki/PN532_NFC_HAT#Features).
-
 ## Install
 
 The Pi must run Raspberry Pi OS 64-bit (desktop, Trixie) with a user named `coffee`.
@@ -81,20 +86,20 @@ The Pi must run Raspberry Pi OS 64-bit (desktop, Trixie) with a user named `coff
    init_uart_clock=16000000
    dtoverlay=miniuart-bt
    dtoverlay=uart0
-   gpio=23=ip
+   gpio=23=op
    enable_uart=1
    ```
 
-2. Install the dependencies and [pipx](https://github.com/pypa/pipx):
+2. Install the dependencies:
 
    ```shell
    sudo apt install -y python3-tk python3-pillow libjpeg-dev sqlite3
    ```
-
-3. Install the app with `pipx install coffee_tag`.
-4. Copy [config.template.json](https://github.com/Seb-sti1/coffee_tag/blob/main/config.template.json) to
+3. Install [pipx](https://github.com/pypa/pipx)
+4. Install the app with `pipx install coffee_tag`.
+5. Copy [config.template.json](https://github.com/Seb-sti1/coffee_tag/blob/main/config.template.json) to
    `/home/coffee/coffee/config.json` and edit it (every key is documented in the file).
-5. Start the app (see [Usage](#usage)), register yourself on the kiosk, then make yourself an owner:
+6. Start the app (see [Usage](#usage)), register yourself on the kiosk, then make yourself an owner:
 
    ```shell
    sqlite3 /home/coffee/coffee/coffee.db "UPDATE users SET permissions='owner' WHERE mail='you@example.com';"
