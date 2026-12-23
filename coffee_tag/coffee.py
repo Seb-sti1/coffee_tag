@@ -329,13 +329,6 @@ class CoffeeManager:
         # if coffee was bought, saves it
         if coffee_bought > 0:
             logger.info(f"{user} bought {coffee_bought} coffees at {self.db.config.price} €.")
-            for threshold in self.config.notification_balance_thresholds:
-                if self.config.price >= - user.get_user_balance() - (threshold + ceiling) > 0:
-                    if self.email.send_low_balance(user, round(-user.get_user_balance() - user.db.config.price, 2)):
-                        logger.info(f"Sent a low balance remainder to {user}.")
-                    else:
-                        logger.warning(f"Failed to send a low balance remainder to {user}.")
-                    break
             if user.buy_coffees(coffee_bought, coffee_date):
                 logger.info("This was saved in db.")
                 if not self.config.authoritative:
@@ -346,6 +339,13 @@ class CoffeeManager:
                                     should_close_in_5=True).get_future_with_autoclosing()
             else:
                 logger.error("Couldn't save in db!")
+            for threshold in self.config.notification_balance_thresholds:
+                if self.config.price >= - user.get_user_balance() - (threshold + ceiling) > 0:
+                    if self.email.send_low_balance(user, round(-user.get_user_balance(), 2)):
+                        logger.info(f"Sent a low balance remainder to {user}.")
+                    else:
+                        logger.warning(f"Failed to send a low balance remainder to {user}.")
+                    break
         return None
 
     async def add_or_update_user(self, current_user: Optional[User] = None) -> Optional[bool]:
