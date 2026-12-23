@@ -197,6 +197,11 @@
                                     coffee machine itself via the wheel button on the top left.
                                 </p>
                                 <p>
+                                    {% set amount = balance|round(2) %}
+                                    {% if amount == 0 %}
+                                        {% set amount = 0 %}
+                                    {% endif %}
+
                                     As of now, your balance is at {{ balance }} €.
                                     {% if balance > 0 %}
                                         When leaving, know that you can ask to withdraw your balance by replying to this

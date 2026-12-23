@@ -195,6 +195,11 @@
                                     machine.
                                 </p>
                                 <p>
+                                    {% set amount = balance|round(2) %}
+                                    {% if amount == 0 %}
+                                        {% set amount = 0 %}
+                                    {% endif %}
+
                                     As of now, your balance is at {{ balance }} €. To help us keep the coffee flowing,
                                     we kindly ask you to top up your account.
                                     Know that when you reach {{ default_ceiling }} €, you no longer will be able to take
