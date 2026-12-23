@@ -201,7 +201,7 @@
                                     {% if balance > 0 %}
                                         When leaving, know that you can ask to withdraw your balance by replying to this
                                         email.
-                                    {% else %}
+                                    {% elif balance < 0 %}
                                         You're kindly asked to settle your debt before leaving.
                                     {% endif %}
                                 </p>
